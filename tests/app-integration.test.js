@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import * as Tournament from '../tournament-engine.js';
 import { refreshDouble, recomputeDoubleStats } from '../tournament-double.js';
-import { createTournamentWriter } from '../tournament-persistence.js';
+import { createSeriesStorage, createTournamentWriter } from '../tournament-persistence.js';
 
 // Die echten bestehenden App-Fabriken werden geladen. Nur DOM und Firebase-I/O
 // werden ersetzt; keine Kopie oder alternative Implementierung der Turniermodi.
@@ -12,11 +12,11 @@ function app(file) {
   const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
     .replace(/^import[\s\S]*?;\n/gm, '').split('// ---------- Events ----------')[0];
   const context = {
-    Tournament, refreshDouble, recomputeDoubleStats, createTournamentWriter,
+    Tournament, refreshDouble, recomputeDoubleStats, createSeriesStorage, createTournamentWriter,
     renderTournamentAdmin() {}, confirmPlan: async () => true,
     crypto, structuredClone, console, setTimeout, clearTimeout,
     db: {}, doc: () => ({}), getLogin: () => ({ benutzername: 'admin', rolle: 'admin' }),
-    getDoc: async () => ({ exists: () => false }), serverTimestamp: () => 'now', runTransaction() {},
+    getDocFromServer() {}, getDoc: async () => ({ exists: () => false }), serverTimestamp: () => 'now', runTransaction() {},
     document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] }
   };
   vm.runInNewContext(`${source}\nglobalThis.api = { makeDoubleKO, makeSwiss, pairSwissRound, swissStats,
