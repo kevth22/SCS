@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../tournament-engine.js';
 import { refreshDouble } from '../tournament-double.js';
-import { canonical, createTournamentWriter } from '../tournament-persistence.js';
+import { canonical, createSeriesStorage, createTournamentWriter } from '../tournament-persistence.js';
 
 const match = (a, b, s1, s2) => T.blankMatch(a, b, { s1, s2, legs1: s1, legs2: s2,
   completed: true, status: 'completed', winner: s1 > s2 ? a : b, loser: s1 > s2 ? b : a });
@@ -465,4 +465,41 @@ test('Nach Gruppentausch bleiben unpassende Entscheidungsergebnisse archiviert u
     day = plan(day, d => T.editMatch(d, e.match.id, { status: 'void' })).day;
   }
   assert.ok(T.matchEntries(day).every(e => !e.match.conflict));
+});
+
+
+test('Vereinsserie migriert einen übergroßen Altstand mit Sicherung und speichert ein neues Turnier', async () => {
+  const legacy = {
+    revision: 3, members: [], activeSeasonId: 's1', current: null,
+    seasons: [{ id: 's1', name: 'Saison', ranking: { a: { points: 2, history: [{ dayId: 'd1' }] } },
+      days: [{ id: 'd1', details: 'x'.repeat(460000) }, { id: 'd2', details: 'y'.repeat(440000) }] }]
+  };
+  const documents = new Map([['root', legacy], ['admin', { rolle: 'admin' }]]);
+  const getDoc = async key => ({ exists: () => documents.has(key), data: () => T.clone(documents.get(key)) });
+  const storage = createSeriesStorage({ ref: 'root', partRef: key => key, getDoc });
+  let local;
+  let writes = [];
+  const writer = createTournamentWriter({
+    ref: 'root', getState: () => local, setState: value => { local = value; }, getActor: () => 'admin',
+    roles: ['admin'], memberRef: key => key, getDoc, storage, serverTimestamp: () => 'now',
+    render() {}, notify() {},
+    runTransaction: async (_, action) => {
+      const pending = new Map();
+      await action({ get: getDoc, set: (key, value) => pending.set(key, T.clone(value)) });
+      writes = [...pending.keys()];
+      pending.forEach((value, key) => documents.set(key, value));
+    }
+  });
+  local = await writer.load();
+  local.current = { id: 'new', seasonId: 's1' };
+  await writer.save();
+  assert.deepEqual(documents.get('legacy-backup'), legacy);
+  assert.deepEqual(local.seasons, legacy.seasons);
+  assert.equal(local.current.id, 'new');
+  assert.equal(documents.get('root').seasons, undefined);
+
+  local.current.status = 'laeuft';
+  await writer.save();
+  assert.deepEqual(writes, ['current', 'root']);
+  assert.deepEqual(local.seasons, legacy.seasons);
 });

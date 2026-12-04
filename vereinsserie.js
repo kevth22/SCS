@@ -1,11 +1,11 @@
 import { createGuest, retainTournamentGuests } from './tournament-guests.js';
 import * as Tournament from './tournament-engine.js';
 import { renderTournamentAdmin, confirmPlan } from './tournament-admin.js';
-import { createTournamentWriter } from './tournament-persistence.js';
+import { createSeriesStorage, createTournamentWriter } from './tournament-persistence.js?v=series-storage-1';
 import { refreshDouble, recomputeDoubleStats } from './tournament-double.js';
 import { db, getLogin } from './auth-utils.js';
 import {
-  doc, getDoc, serverTimestamp, collection, getDocs, runTransaction
+  doc, getDoc, getDocFromServer, serverTimestamp, collection, getDocs, runTransaction
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 const REF = doc(db, 'vereinsrangliste_neu', 'haupt');
@@ -100,6 +100,9 @@ const tournamentWriter = createTournamentWriter({
   getActor: () => canManage ? getLogin()?.benutzername : null,
   roles: ['admin', 'captain', 'kassenwart'],
   runTransaction, getDoc, memberRef: actor => doc(db, 'mitglieder', actor),
+  storage: createSeriesStorage({
+    ref: REF, partRef: key => doc(REF, 'daten', key), getDoc: getDocFromServer
+  }),
   serverTimestamp, render: renderAll, notify: toast
 });
 async function save(options = {}) { return tournamentWriter.save(options); }
@@ -136,7 +139,7 @@ async function saveTournamentScore(match, prefix, config) {
   }));
 }
 
-async function syncMembers(showToast = true) {
+async function syncMembers(showToast = true, persist = true) {
   const snapshot = await getDocs(collection(db, 'mitglieder'));
   const members = [];
   snapshot.forEach(item => {
@@ -162,15 +165,14 @@ async function syncMembers(showToast = true) {
       currentSeason.ranking[m.id] ||= blankStats();
     });
   }
-  if (canManage) await save({ render: false });
+  if (canManage && persist) await save({ render: false });
   if (showToast) toast(`${members.length} Spieler synchronisiert.`);
 }
 
 async function load() {
   await refreshPermission();
-  const snap = await getDoc(REF);
-  tournamentWriter.loaded(snap.exists() ? snap.data() : null);
-  if (snap.exists()) state = { ...state, ...snap.data() };
+  const saved = await tournamentWriter.load();
+  if (saved) state = { ...state, ...saved };
   state.members ||= [];
   state.seasons ||= [];
   state.seasons.forEach(item => { item.bestleistungen ||= []; });
@@ -182,8 +184,11 @@ async function load() {
   if (!state.activeSeasonId || !state.seasons.some(s => s.id === state.activeSeasonId)) {
     state.activeSeasonId = state.seasons[0].id;
   }
-  if (canManage) await syncMembers(false);
   renderAll();
+  if (canManage) {
+    await syncMembers(false, false);
+    renderAll();
+  }
 }
 
 // ---------- Format / Ergebnis ----------
@@ -2042,7 +2047,7 @@ $('modeFilter')?.addEventListener('change', renderRanking);
 $('dayMode')?.addEventListener('change', updateModeFields);
 $('closeProfile')?.addEventListener('click', () => $('profileModal').hidden = true);
 $('profileModal')?.addEventListener('click', e => { if (e.target === $('profileModal')) $('profileModal').hidden = true; });
-$('seasonPickerButton')?.addEventListener('click', e => { e.stopPropagation(); const menu = $('seasonPickerMenu'); menu.hidden = !menu.hidden; });
+$('seasonPickerButton')?.addEventListener('click', e => { e.stopPropagation(); const menu = $('seasonPickerMenu'); menu.hidden = !menu.hidden; e.currentTarget.setAttribute('aria-expanded', String(!menu.hidden)); });
 document.addEventListener('click', e => { if (!e.target.closest('.season-picker')) closeSeasonPicker(); });
 document.querySelectorAll('.serie-tabs button').forEach(button => button.addEventListener('click', () => {
   if (button.dataset.requiresManage === 'true' && !canManage) {
