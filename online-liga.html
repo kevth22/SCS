@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101619">
+<title>Scolia Online-Liga · SC Schaffrath</title>
+<style>
+:root{color-scheme:dark;font:100%/1.5 system-ui,sans-serif;background:#101619;color:#f1f6f5;--muted:#b3c5c3;--accent:#a9f5d0;--line:#354543;--panel:#192423}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0}a{color:var(--accent)}a:hover{text-decoration:none}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+main,.top{max-width:68rem;margin:auto;padding:1rem clamp(1rem,4vw,2.5rem)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.hero{background:radial-gradient(ellipse at 100% 0%,#305b4b,transparent 65%),var(--panel);border:1px solid var(--line);border-radius:1.75rem;padding:clamp(1.4rem,5vw,3rem);margin-bottom:1.5rem}
+h1,h2,h3,p{margin:0 0 .65rem}h1{font-size:clamp(2rem,7vw,4rem);line-height:1.08;letter-spacing:-.05em}h2{font-size:1.4rem;letter-spacing:-.02em}h3{font-size:1.05rem}
+p,caption{color:var(--muted)}.eyebrow{font-size:.85rem;font-weight:700;color:var(--accent);letter-spacing:.07em}
+.grid{display:grid;grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);gap:1rem}.panel{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:1.15rem;padding:1.1rem;margin-bottom:1rem}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;border-bottom:1px solid var(--line);padding:.5rem .3rem}th:nth-child(2),td:nth-child(2){text-align:left;overflow-wrap:anywhere}tbody tr:first-child td:last-child{color:var(--accent);font-weight:750}
+button,input,select{font:inherit;border:1px solid var(--line);border-radius:.6rem;min-height:44px;padding:.45rem .7rem;color:inherit;background:#101b1a}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}.primary{background:var(--accent);color:#132820;font-weight:750}
+label{display:grid;gap:.3rem;min-width:0}label input{width:100%}form,.actions{display:flex;align-items:end;gap:.65rem;flex-wrap:wrap;margin:.6rem 0}.actions button,form button{max-width:100%}details summary{cursor:pointer;color:var(--accent);min-height:44px;display:list-item;padding:.45rem 0}.match{border-top:1px solid var(--line);padding:.65rem 0;overflow-wrap:anywhere}.score{font-weight:750;color:var(--accent)}.scoreform input{width:5rem}#status{min-height:1.5em}.error{color:#ffbcb4}
+@media(max-width:48rem){.grid{grid-template-columns:1fr}.panel{padding:.85rem}}
+</style>
+<script type="module" src="online-liga.js"></script>
+</head>
+<body>
+<header class="top"><a href="index.html">← SC Schaffrath</a><a href="https://game.scoliadarts.com/">Scolia öffnen ↗</a></header>
+<main>
+<section class="hero"><p class="eyebrow">STEELDART VON ZU HAUSE</p><h1>Scolia Online-Liga</h1><p>501 Double Out · Best of 7 · Jeder gegen jeden</p><a href="#spielplan">Zum Spielplan ↓</a></section>
+<p id="status" role="status" aria-live="polite">Ligadaten werden geladen …</p>
+<div class="grid">
+<section class="panel" aria-labelledby="tableTitle"><h2 id="tableTitle">Tabelle</h2><p id="tableEmpty">Die Tabelle erscheint, sobald Spieler eingetragen sind.</p>
+<div class="scroll"><table id="table" hidden><thead><tr><th scope="col">#</th><th scope="col">Spieler</th><th scope="col"><abbr title="Spiele">Sp.</abbr></th><th scope="col">Legs</th><th scope="col">+/−</th><th scope="col"><abbr title="Punkte">Pkt.</abbr></th></tr></thead><tbody id="ranking"></tbody></table></div>
+<p>Zwei Punkte pro Sieg. Bei Gleichstand zählen Legdifferenz, gewonnene Legs und der direkte Vergleich.</p></section>
+<section class="panel" id="spielplan"><h2>Spielplan</h2><label id="roundPicker" hidden>Spieltag<select id="round"></select></label><div id="matches"><p>Es wurde noch kein Spieltag veröffentlicht.</p></div></section>
+</div>
+<details class="panel"><summary>Liga verwalten</summary>
+<form id="login"><label>Admin-E-Mail<input name="email" type="email" autocomplete="username" required></label><label>Passwort<input name="password" type="password" autocomplete="current-password" required></label><button type="submit">Anmelden</button></form>
+<div id="session" hidden><button type="button" id="logout">Abmelden</button></div>
+<div id="admin" hidden>
+<h2>Spieler und Spieltage</h2>
+<form id="add"><label>Anzeigename<input name="name" maxlength="40" required></label><label>Scolia-Name<input name="scolia" maxlength="50" required></label><button class="primary" type="submit">Spieler hinzufügen</button></form>
+<ul id="players"></ul>
+<div class="actions"><button type="button" class="primary" id="draw">Spieltag auslosen</button><button type="button" id="publish" hidden>Spieltag veröffentlichen</button></div>
+<p id="drawHint"></p><div id="preview"></div></div></details>
+</main></body></html>
