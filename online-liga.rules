@@ -1,0 +1,13 @@
+// In die bestehende Regeldatei innerhalb von match /databases/{database}/documents übernehmen.
+// Admin in Firebase Authentication (E-Mail/Passwort) anlegen.
+// In der Firestore-Konsole das Dokument onlineLigaAdmins/{UID} mit enabled: true anlegen.
+// Überlappende Regeln dürfen für diese Pfade keine weiteren Writes erlauben.
+match /onlineLigaAdmins/{uid} {
+  allow get: if request.auth != null && request.auth.uid == uid;
+}
+match /onlineLiga/{id} {
+  allow get: if id == "aktuell";
+  allow create, update: if id == "aktuell"
+    && request.auth != null
+    && get(/databases/$(database)/documents/onlineLigaAdmins/$(request.auth.uid)).data.enabled == true;
+}
