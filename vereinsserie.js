@@ -1,6 +1,6 @@
 import { createGuest, retainTournamentGuests } from './tournament-guests.js';
 import * as Tournament from './tournament-engine.js';
-import { renderTournamentAdmin, confirmPlan } from './tournament-admin.js?v=group-pager-1';
+import { renderTournamentAdmin, confirmPlan } from './tournament-admin.js?v=group-rounds-1';
 import { createSeriesStorage, createTournamentWriter } from './tournament-persistence.js?v=series-storage-1';
 import { refreshDouble, recomputeDoubleStats } from './tournament-double.js';
 import { db, getLogin } from './auth-utils.js';
