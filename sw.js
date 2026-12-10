@@ -48,11 +48,13 @@ self.addEventListener("notificationclick", event => {
   );
 });
 
-const VERSION = "scs-calendar-birthdays-v12";
+const VERSION = "scs-online-liga-v13";
 
 const CORE_FILES = [
   "./",
   "./index.html",
+  "./online-liga.html",
+  "./online-liga.js",
   "./welcome.html",
   "./login.html",
   "./registrieren.html",
@@ -77,7 +79,7 @@ self.addEventListener("install", event => {
       // Eine einzelne fehlende Datei darf die komplette Installation
       // des Service Workers nicht mehr abbrechen.
       await Promise.allSettled(
-        CORE_FILES.map(file => cache.add(file))
+        CORE_FILES.map(file => cache.add(new Request(new URL(file, self.registration.scope), { cache: "reload" })))
       );
     })
   );
@@ -109,7 +111,9 @@ self.addEventListener("fetch", event => {
   }
 
   event.respondWith(
-    fetch(event.request)
+    (event.request.mode === "navigate"
+      ? fetch(event.request, { cache: "no-cache" })
+      : fetch(event.request))
       .then(response => {
         if (
           response.ok
