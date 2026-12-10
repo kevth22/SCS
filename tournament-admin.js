@@ -12,7 +12,7 @@ const label = key => ['silver', 'previewSilver'].includes(key) ? 'Silber' : ['go
 // Auch ältere, im PWA-Cache gespeicherte HTML-Seiten können bereits das neue
 // JavaScript laden. Die Komponente stellt deshalb ihren eigenen CSS-Bezug sicher.
 function ensureTournamentStyles() {
-  const href = new URL('./tournament-admin.css?v=7', import.meta.url).href;
+  const href = new URL('./tournament-admin.css?v=8', import.meta.url).href;
   if ([...document.querySelectorAll('link[rel="stylesheet"]')].some(link => link.href === href)) return;
   const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href;
   document.head.append(link);
@@ -50,7 +50,7 @@ function playerName(id, name, editable) {
   return editable && id ? `<button type="button" class="tournament-player-name group-name-button" data-swap-player="${esc(id)}" aria-label="Spieler tauschen: ${esc(name(id))}">${esc(name(id))}</button>` : `<span class="tournament-player-name">${esc(name(id))}</span>`;
 }
 function matchList(entries, name, editable, day = {}) {
-  return `<div class="tournament-match-list">${entries.map(e => `<article class="tournament-match ${e.match.conflict ? 'has-conflict' : ''}">
+  return `<div class="tournament-match-list">${entries.map(e => `<article data-match-id="${esc(e.match.id)}" class="tournament-match ${e.match.conflict ? 'has-conflict' : ''}">
     <div><small>${esc(e.label)}</small><strong class="group-match-names">${playerName(e.match.p1, name, editable && e.phase === 'group')}<span> – </span>${playerName(e.match.p2, name, editable && e.phase === 'group')}</strong><span>${esc(score(e.match))}${e.match.conflict ? ' · ⚠ Korrektur erforderlich' : ''}</span>${e.match.archivedOriginal ? `<small>Ursprüngliches Ergebnis: ${esc(score(e.match.archivedOriginal))}. Es bleibt diesen ursprünglichen Spielern zugeordnet.</small>` : ''}</div>
     ${editable && ['group', 'decider'].includes(e.phase) && day.groupFormat?.format !== 'sets' && e.match.p1 && e.match.p2 && !e.match.annulled && !e.match.conflict ? `<form class="group-inline-score" data-inline-score="${esc(e.match.id)}"><label>${esc(name(e.match.p1))}<input name="s1" aria-label="Legs ${esc(name(e.match.p1))}" type="number" inputmode="numeric" min="0" step="1" required value="${e.match.s1 ?? ''}"></label><label>${esc(name(e.match.p2))}<input name="s2" aria-label="Legs ${esc(name(e.match.p2))}" type="number" inputmode="numeric" min="0" step="1" required value="${e.match.s2 ?? ''}"></label><button type="submit">${e.match.completed ? 'Ergebnis korrigieren' : 'Ergebnis speichern'}</button></form>` : ''}
     ${editable ? `<button type="button" class="match-details-button" data-admin-match="${esc(e.match.id)}">${e.match.conflict ? 'Konflikt lösen' : 'Details / Spiel bearbeiten'}</button>` : ''}</article>`).join('')}</div>`;
@@ -112,6 +112,35 @@ function withdrawalHtml(day, name, editable) {
         ${editable ? withdrawn(day, id) ? `<button type="button" data-reactivate="${esc(id)}" ${check.allowed ? '' : 'disabled'}>Wieder aktivieren</button>` : `<button type="button" data-withdraw="${esc(id)}">Spieler zurückziehen</button>` : ''}</article>`;
     }).join('')}</details>`;
 }
+const groupPagerState = new WeakMap();
+
+function connectGroupPager(section, host, day) {
+  let state = groupPagerState.get(host);
+  const dayKey = day.id ?? day;
+  if (state?.dayKey !== dayKey) {
+    state = { dayKey, matches: new Map() };
+    groupPagerState.set(host, state);
+  }
+  section.querySelectorAll('[data-group-pager]').forEach(pager => {
+    const matches = [...pager.querySelector('.tournament-match-list').children];
+    const previous = pager.querySelector('[data-group-previous]');
+    const next = pager.querySelector('[data-group-next]');
+    const counter = pager.querySelector('[data-group-counter]');
+    const group = pager.dataset.groupPager;
+    let index = Math.max(0, matches.findIndex(match => match.dataset.matchId === state.matches.get(group)));
+    function showMatch() {
+      matches.forEach((match, position) => { match.hidden = position !== index; });
+      previous.disabled = index === 0;
+      next.disabled = index === matches.length - 1;
+      counter.textContent = `Spiel ${index + 1} von ${matches.length}`;
+      state.matches.set(group, matches[index].dataset.matchId);
+    }
+    previous.onclick = () => { index--; showMatch(); if (previous.disabled) next.focus(); };
+    next.onclick = () => { index++; showMatch(); if (next.disabled) previous.focus(); };
+    showMatch();
+  });
+}
+
 export function renderTournamentAdmin({ day, host, name, editable, run, finish, avatar = id => renderPlayerAvatar(null, name(id)) }) {
   if (!day || day.engine === 'draft') return;
   ensureTournamentStyles();
@@ -122,9 +151,12 @@ export function renderTournamentAdmin({ day, host, name, editable, run, finish, 
     html += progressionLegend(day);
     html += `<div class="groups-grid">${day.groups.map(g => {
       const table = standings(g, day), done = groupDone(g, day);
+      const matches = matchEntries(day).filter(e => e.group === g.id && e.phase === 'group');
       return `<section class="group-card"><h3>${esc(g.name)}</h3>${!done ? '<p class="group-progress">Vorläufige Tabelle · Gruppenspiele noch offen</p>' : ''}<div class="table-scroll"><table><thead><tr><th>Platz</th><th>Spieler</th><th>Punkte</th><th>Legs +</th><th>Legs −</th><th>Diff.</th></tr></thead><tbody>${table.rows.map(r => standingRow(day, g, r, table, done, name, avatar, editable)).join('')}${table.withdrawn.map(id => withdrawnRow(day, id, name, avatar, editable)).join('')}</tbody></table></div>
         ${done ? table.ties.map((t, i) => `<p role="status">Platz ${t.place}–${t.endPlace} ungeklärt: ${t.players.map(name).map(esc).join(', ')} ${editable ? `<button type="button" data-decider="${esc(g.id)}|${i}">Entscheidungsspiel anlegen</button>` : ''}</p>`).join('') : ''}
-        <section class="group-matches"><h4>Begegnungen · Legs direkt eintragen</h4>${matchList(matchEntries(day).filter(e => e.group === g.id && e.phase === 'group'), name, editable, day)}</section>
+        <section class="group-matches" ${matches.length > 1 ? `data-group-pager="${esc(g.id)}"` : ''}><h4>Begegnungen</h4>
+        ${matches.length > 1 ? `<div class="group-pager-controls" role="group" aria-label="Begegnungen: ${esc(g.name)}"><button type="button" data-group-previous aria-label="Vorheriges Spiel">←</button><span data-group-counter role="status"></span><button type="button" data-group-next aria-label="Nächstes Spiel">→</button></div>` : ''}
+        ${matches.length ? matchList(matches, name, editable, day) : '<p>Keine Begegnungen vorhanden.</p>'}</section>
         ${(g.deciderMatches || []).length ? `<details><summary>Entscheidungsspiele</summary>${matchList(matchEntries(day).filter(e => e.group === g.id && e.phase === 'decider'), name, editable, day)}</details>` : ''}
         ${(g.archivedMatches || []).length ? `<details><summary>Ursprüngliche Begegnungen nach Spielertausch</summary>${matchList(matchEntries(day).filter(e => e.group === g.id && e.phase === 'archived-group'), name, editable, day)}</details>` : ''}</section>`;
     }).join('')}</div>`;
@@ -141,7 +173,9 @@ export function renderTournamentAdmin({ day, host, name, editable, run, finish, 
   const conflicts = matchEntries(day).filter(e => e.match.conflict);
   if (conflicts.length) html += `<div role="alert" class="has-conflict"><h3>Offene Konflikte (${conflicts.length})</h3>${matchList(conflicts, name, editable)}</div>`;
   if (day.audit?.length) html += `<details><summary>Änderungshistorie (${day.audit.length})</summary>${day.audit.slice().reverse().map(a => `<details><summary>${esc(a.at)} · ${esc(a.actor)} · ${esc(a.action)}</summary><pre>${esc(JSON.stringify(a.before, null, 2))}</pre></details>`).join('')}</details>`;
-  section.innerHTML = html; host.append(section);
+  section.innerHTML = html;
+  connectGroupPager(section, host, day);
+  host.append(section);
   if (!editable) return;
   // Jeder Handler verwendet denselben Plan-/Bestätigungs-/Speicherpfad.
   const wire = (selector, fn) => section.querySelectorAll(selector).forEach(button => button.onclick = async () => {
