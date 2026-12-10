@@ -12,6 +12,7 @@ let manager = false;
 let busy = false;
 let preview = null;
 let loaded = false;
+let clubPlayers = [];
 
 function node(tag, value) {
   const element = document.createElement(tag);
@@ -168,6 +169,7 @@ function render() {
   renderRound(state.rounds[selected], selected, $("matches"), manager && loaded);
   $("admin").hidden = !manager;
   $("add").hidden = Boolean(state.rounds.length);
+  if ($("clubPicker")) $("clubPicker").hidden = Boolean(state.rounds.length);
   $("add").querySelector("button").disabled = busy || !loaded;
   $("players").replaceChildren(...state.players.map(player => {
     const item = node("li", player.name + " · " + player.scolia + " ");
@@ -244,11 +246,80 @@ $("publish").onclick = async () => {
   }
 };
 
+function clubProfiles(rows) {
+  const eligible = new Set(["mitglied", "captain", "kassenwart", "admin"]);
+  return rows.flatMap(({ document }) => {
+    if (!document) return [];
+    const fields = document.fields || {};
+    const field = key => (fields[key]?.stringValue || "").trim();
+    if (fields.aktiv?.booleanValue === false || !eligible.has(field("rolle").toLowerCase())) return [];
+    const name = field("nickname") || [field("vorname"), field("nachname")].filter(Boolean).join(" ");
+    const scolia = field("scoliaName");
+    return name || scolia ? [{ name: name || scolia, scolia }] : [];
+  }).sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
+async function loadClubPlayers(user) {
+  const picker = $("clubPlayer");
+  if (!picker) return;
+  picker.disabled = true;
+  picker.replaceChildren(node("option", "Vereinsprofile werden geladen …"));
+  $("clubHint").textContent = "";
+  try {
+    const project = getApp().options.projectId;
+    const token = await user.getIdToken();
+    const response = await fetch("https://firestore.googleapis.com/v1/projects/" +
+      encodeURIComponent(project) + "/databases/(default)/documents:runQuery", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ structuredQuery: {
+        from: [{ collectionId: "mitglieder" }],
+        select: { fields: ["aktiv", "rolle", "nickname", "vorname", "nachname", "scoliaName"]
+          .map(fieldPath => ({ fieldPath })) }
+      } })
+    });
+    if (!response.ok) throw new Error("Vereinsprofile konnten nicht geladen werden.");
+    const profiles = clubProfiles(await response.json());
+    if (!manager || auth.currentUser?.uid !== user.uid) return;
+    clubPlayers = profiles;
+    const placeholder = node("option", "Spieler aus dem Verein auswählen");
+    placeholder.value = "";
+    picker.replaceChildren(placeholder, ...profiles.map((profile, index) => {
+      const option = node("option", profile.name + " · " + (profile.scolia || "Scolia-Name fehlt"));
+      option.value = index;
+      return option;
+    }));
+    picker.disabled = !profiles.length;
+    $("clubHint").textContent = profiles.length ? "Die Felder werden aus dem Vereinsprofil übernommen." :
+      "Es wurden keine aktiven Vereinsprofile gefunden.";
+  } catch {
+    if (!manager || auth.currentUser?.uid !== user.uid) return;
+    picker.replaceChildren(node("option", "Vereinsprofile nicht verfügbar"));
+    $("clubHint").textContent = "Du kannst Spieler weiterhin manuell eintragen.";
+  }
+}
+
+$("clubPlayer")?.addEventListener("change", event => {
+  const value = event.currentTarget.value;
+  if (!value) {
+    $("add").reset();
+    return;
+  }
+  const profile = clubPlayers[Number(value)];
+  if (!profile) return;
+  const fields = $("add").elements;
+  fields.namedItem("name").value = profile.name;
+  fields.namedItem("scolia").value = profile.scolia;
+  if (!profile.scolia) fields.namedItem("scolia").focus();
+});
+
 $("add").onsubmit = async event => {
   event.preventDefault();
   const data = new FormData(event.currentTarget);
   const name = data.get("name").trim(), scolia = data.get("scolia").trim();
-  if (!name || !scolia) return status("Bitte beide Namen eingeben.", true);
+  if (!name || !scolia || name.length > 40 || scolia.length > 50) {
+    return status("Bitte Anzeigename (maximal 40 Zeichen) und Scolia-Name (maximal 50 Zeichen) eingeben.", true);
+  }
   const id = crypto.randomUUID();
   const saved = await change(current => {
     if (current.rounds.length) throw new Error("Der erste Spieltag ist bereits veröffentlicht.");
@@ -258,7 +329,10 @@ $("add").onsubmit = async event => {
     }
     current.players.push({ id, name, scolia });
   }, "Spieler hinzugefügt.");
-  if (saved) $("add").reset();
+  if (saved) {
+    $("add").reset();
+    if ($("clubPlayer")) $("clubPlayer").value = "";
+  }
 };
 
 $("login").onsubmit = async event => {
@@ -291,6 +365,7 @@ onAuthStateChanged(auth, async user => {
     manager = access.data()?.enabled === true;
     if (!manager) status("Dieses Konto hat keine Liga-Freigabe.", true);
     render();
+    if (manager) await loadClubPlayers(user);
   } catch {
     status("Die Liga-Freigabe konnte nicht geprüft werden.", true);
   }
