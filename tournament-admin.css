@@ -80,3 +80,8 @@
 .tournament-admin .group-card td:nth-child(2) { min-width: 240px !important; width: auto !important; }
 .tournament-admin .group-card .tournament-player-identity { display: inline-flex; flex-wrap: nowrap; min-width: 240px; }
 .tournament-admin .group-card td .tournament-player-name { flex: 1 0 auto; min-width: 140px !important; max-width: none !important; white-space: nowrap !important; overflow-wrap: normal !important; word-break: normal !important; }
+
+.tournament-admin [data-group-pager] .tournament-match[hidden] { display: none !important; }
+.group-pager-controls { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .65rem; }
+.tournament-admin .group-pager-controls button { width: 44px !important; min-width: 44px !important; margin: 0; padding: 0; font-size: 1.25rem; }
+.group-pager-controls [data-group-counter] { font-variant-numeric: tabular-nums; text-align: center; }
