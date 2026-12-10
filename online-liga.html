@@ -21,7 +21,7 @@ button,input,select{font:inherit;border:1px solid var(--line);border-radius:.6re
 label{display:grid;gap:.3rem;min-width:0}label input{width:100%}form,.actions{display:flex;align-items:end;gap:.65rem;flex-wrap:wrap;margin:.6rem 0}.actions button,form button{max-width:100%}details summary{cursor:pointer;color:var(--accent);min-height:44px;display:list-item;padding:.45rem 0}.match{border-top:1px solid var(--line);padding:.65rem 0;overflow-wrap:anywhere}.score{font-weight:750;color:var(--accent)}.scoreform input{width:5rem}#status{min-height:1.5em}.error{color:#ffbcb4}
 @media(max-width:48rem){.grid{grid-template-columns:1fr}.panel{padding:.85rem}}
 </style>
-<script type="module" src="online-liga.js"></script>
+<script type="module" src="online-liga.js?v=club-players-1"></script>
 </head>
 <body>
 <header class="top"><a href="index.html">← SC Schaffrath</a><a href="https://game.scoliadarts.com/">Scolia öffnen ↗</a></header>
@@ -39,6 +39,10 @@ label{display:grid;gap:.3rem;min-width:0}label input{width:100%}form,.actions{di
 <div id="session" hidden><button type="button" id="logout">Abmelden</button></div>
 <div id="admin" hidden>
 <h2>Spieler und Spieltage</h2>
+<div id="clubPicker" hidden>
+<label>Vereinsspieler<select id="clubPlayer" disabled><option value="">Vereinsprofile werden geladen …</option></select></label>
+<p id="clubHint" role="status"></p>
+</div>
 <form id="add"><label>Anzeigename<input name="name" maxlength="40" required></label><label>Scolia-Name<input name="scolia" maxlength="50" required></label><button class="primary" type="submit">Spieler hinzufügen</button></form>
 <ul id="players"></ul>
 <div class="actions"><button type="button" class="primary" id="draw">Spieltag auslosen</button><button type="button" id="publish" hidden>Spieltag veröffentlichen</button></div>
